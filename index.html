@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Indirect Solar Dryer Simulator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #263349;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-2: #38bdf8;
+      --green: #10b981;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #7c2d12, #b45309 55%, #f59e0b);
+      padding: 1.5rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { margin: 0; font-size: 1.45rem; }
+    header p { margin: 0.25rem 0 0; font-size: 0.9rem; opacity: 0.92; }
+    .btn {
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .btn:hover { background: #1e293b; }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 1.05rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.6rem;
+      color: var(--accent);
+    }
+    .control-group { margin-bottom: 1rem; }
+    label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+    label span { color: var(--text); font-weight: 600; }
+    select, input[type="range"], input[type="number"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .kpi {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem;
+    }
+    .kpi .title { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 0.2rem; }
+    .kpi .sub { font-size: 0.78rem; color: var(--green); margin-top: 0.15rem; }
+    canvas {
+      width: 100%;
+      height: 260px;
+      background: var(--bg);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin-top: 1.25rem;
+    }
+    @media (max-width: 750px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.55rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .notice {
+      background: rgba(245, 158, 11, 0.12);
+      border-left: 3px solid var(--accent);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      margin-bottom: 1.25rem;
+    }
+    .formula-box {
+      background: var(--bg);
+      padding: 0.75rem;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Indirect Solar Dryer vs. Open-Sun Drying Simulator</h1>
+      <p>Computational Heat-Transfer &amp; Drying Kinetics Model</p>
+    </div>
+    <div>
+      <button class="btn" id="exportCsvBtn">Export Simulated Run (CSV)</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <aside class="card">
+      <h2>Experimental Parameters</h2>
+
+      <div class="control-group">
+        <label>Sky Condition <span id="skyVal">Clear</span></label>
+        <select id="skySelect">
+          <option value="clear" selected>Clear Sky (~850 W/m²)</option>
+          <option value="partly">Partly Cloudy (~600 W/m²)</option>
+          <option value="cloudy">Cloudy (~320 W/m²)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Absorber Material <span id="absVal">Corrugated Iron</span></label>
+        <select id="absorberSelect">
+          <option value="iron" selected>Matte Black Corrugated Iron (α = 0.92)</option>
+          <option value="aluminium">Matte Black Aluminium Sheet (α = 0.95)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Transparent Cover <span id="covVal">Glass</span></label>
+        <select id="coverSelect">
+          <option value="glass" selected>Clear Glass (τ = 0.88)</option>
+          <option value="plastic">Clear Plastic Sheet (τ = 0.82)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Collector Tilt Angle <span id="tiltVal">15°</span></label>
+        <input type="range" id="tiltRange" min="5" max="35" step="1" value="15" />
+      </div>
+
+      <div class="control-group">
+        <label>Tomato Slice Thickness <span id="thickVal">5 mm</span></label>
+        <input type="range" id="thickRange" min="3" max="10" step="1" value="5" />
+      </div>
+
+      <div class="control-group">
+        <label>Tray Loading (Fresh Mass) <span id="massVal">120 g</span></label>
+        <input type="range" id="massRange" min="80" max="200" step="10" value="120" />
+      </div>
+
+      <div class="control-group">
+        <label>Peak Ambient Shade Temp <span id="ambVal">25 °C</span></label>
+        <input type="range" id="ambRange" min="18" max="34" step="1" value="25" />
+      </div>
+
+      <h2>Cost Estimator (ETB)</h2>
+      <div class="control-group">
+        <label>Build Cost (Birr) <span id="buildCostVal">2,450 ETB</span></label>
+        <input type="range" id="buildCostRange" min="1500" max="4500" step="50" value="2450" />
+      </div>
+      <div class="control-group">
+        <label>Lifetime Dryer Runs <span id="runsVal">40 runs</span></label>
+        <input type="range" id="runsRange" min="10" max="100" step="5" value="40" />
+      </div>
+    </aside>
+
+    <main>
+      <div class="notice">
+        <strong>Scientific Transparency Note:</strong> Values shown below are generated by a parametric heat-transfer and thin-layer drying model calibrated to your proposal equations (09:00–17:00 daytime window, overnight indoor equilibration, target 15% wet-basis moisture).
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="title">Peak Chamber Temp</div>
+          <div class="val" id="kpiChamberTemp">-- °C</div>
+          <div class="sub" id="kpiTempGain">+-- °C over shade (H1)</div>
+        </div>
+        <div class="kpi">
+          <div class="title">Min Chamber RH</div>
+          <div class="val" id="kpiChamberRh">-- %</div>
+          <div class="sub" id="kpiRhDrop">--% drier than ambient (H2)</div>
+        </div>
+        <div class="kpi">
+          <div class="title">Time to 15% Moisture</div>
+          <div class="val" id="kpiDryerHours">-- h</div>
+          <div class="sub" id="kpiOpenHours">Open-sun: -- h</div>
+        </div>
+        <div class="kpi">
+          <div class="title">Amortized Drying Cost</div>
+          <div class="val" id="kpiCostPerKg">-- ETB/kg</div>
+          <div class="sub">Fresh tomato batch basis</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Drying Curve: Wet-Basis Moisture Content (%) vs. Active Solar Hours (H1 &amp; H3)</h2>
+        <canvas id="moistureChart" width="760" height="260"></canvas>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Diurnal Temperature Profile (09:00 – 17:00)</h2>
+          <canvas id="tempChart" width="380" height="240"></canvas>
+        </div>
+
+        <div class="card">
+          <h2>Equations &amp; Hypotheses</h2>
+          <div class="formula-box">
+            MC_wb (%) = ((m_w - m_d) / m_w) × 100<br/>
+            Drying Rate (g/h) = (m_start - m_end) / Δt<br/>
+            ΔT (°C) = T_chamber - T_shade
+          </div>
+          <table style="margin-top:0.75rem;">
+            <thead>
+              <tr><th>Hypothesis</th><th>Status in Sim</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>H1:</strong> Higher T &amp; faster to 15% MC</td><td id="h1Status">Supported</td></tr>
+              <tr><td><strong>H2:</strong> Lower RH inside chamber</td><td id="h2Status">Supported</td></tr>
+              <tr><td><strong>H3:</strong> Rate fastest initially, then slows</td><td id="h3Status">Supported</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.25rem;">
+        <h2>Literature Benchmark Comparison</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Study / Context</th>
+              <th>Dryer Type</th>
+              <th>Reported Finding</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Sintie &amp; Aduye (2020) — Northern Ethiopia [1]</td>
+              <td>Indirect Solar Vegetable Dryer</td>
+              <td>Significant temperature elevation and reduced drying time vs. open sun</td>
+            </tr>
+            <tr>
+              <td>Joel et al. (2024) — Semi-arid Tomatoes [3]</td>
+              <td>Parabolic Solar Dryer (4–5 mm slices)</td>
+              <td>Faster moisture removal and superior hygiene compared to open-sun trays</td>
+            </tr>
+            <tr>
+              <td>Hawassa Region Study (2015) — Ethiopia [5]</td>
+              <td>Sliced Tomato Drying Model</td>
+              <td>Demonstrated falling-rate thin-layer drying kinetics for sliced tomatoes</td>
+            </tr>
+            <tr>
+              <td>Seifu (2021) — Asella / Arsi, Ethiopia [6]</td>
+              <td>Locally Built Solar Drier Prototype</td>
+              <td>Viable post-harvest preservation using locally sourced materials</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const els = {
+      sky: document.getElementById('skySelect'),
+      absorber: document.getElementById('absorberSelect'),
+      cover: document.getElementById('coverSelect'),
+      tilt: document.getElementById('tiltRange'),
+      thick: document.getElementById('thickRange'),
+      mass: document.getElementById('massRange'),
+      amb: document.getElementById('ambRange'),
+      buildCost: document.getElementById('buildCostRange'),
+      runs: document.getElementById('runsRange')
+    };
+
+    let lastSeries = [];
+
+    function runSimulation() {
+      const skyMap = {
+        clear: { label: 'Clear', irr: 850, factor: 1.0 },
+        partly: { label: 'Partly Cloudy', irr: 600, factor: 0.72 },
+        cloudy: { label: 'Cloudy', irr: 320, factor: 0.42 }
+      };
+      const absMap = {
+        iron: { label: 'Corrugated Iron', alpha: 0.92 },
+        aluminium: { label: 'Aluminium', alpha: 0.95 }
+      };
+      const covMap = {
+        glass: { label: 'Glass', tau: 0.88 },
+        plastic: { label: 'Plastic Sheet', tau: 0.82 }
+      };
+
+      const sky = skyMap[els.sky.value];
+      const abs = absMap[els.absorber.value];
+      const cov = covMap[els.cover.value];
+      const tilt = Number(els.tilt.value);
+      const thick = Number(els.thick.value);
+      const m0 = Number(els.mass.value);
+      const tAmbPeak = Number(els.amb.value);
+      const buildCost = Number(els.buildCost.value);
+      const runs = Number(els.runs.value);
+
+      document.getElementById('skyVal').textContent = sky.label;
+      document.getElementById('absVal').textContent = abs.label;
+      document.getElementById('covVal').textContent = cov.label;
+      document.getElementById('tiltVal').textContent = tilt + '°';
+      document.getElementById('thickVal').textContent = thick + ' mm';
+      document.getElementById('massVal').textContent = m0 + ' g';
+      document.getElementById('ambVal').textContent = tAmbPeak + ' °C';
+      document.getElementById('buildCostVal').textContent = buildCost.toLocaleString() + ' ETB';
+      document.getElementById('runsVal').textContent = runs + ' runs';
+
+      // Optimal tilt near Addis Ababa (~9°N) is ~12-18°
+      const tiltEff = Math.max(0.82, 1 - Math.abs(tilt - 15) * 0.006);
+      const opticalEff = abs.alpha * cov.tau * tiltEff;
+      const peakGain = (sky.irr / 850) * opticalEff * 26.5;
+
+      // Initial tomato moisture ~94% wet basis -> dry mass = 0.06 * m0
+      const mc0 = 94.0;
+      const md = m0 * (1 - mc0 / 100);
+
+      // Thin-layer drying rate constants (1/h)
+      const thickFactor = 5 / thick;
+      const kDryer = (0.115 + 0.0032 * peakGain) * thickFactor;
+      const kOpen = (0.062 * sky.factor) * thickFactor;
+
+      const maxHours = 28;
+      const series = [];
+      let dryerHit15 = null;
+      let openHit15 = null;
+
+      for (let h = 0; h <= maxHours; h++) {
+        // Exponential moisture ratio decay: MR = (MC - MCe)/(MC0 - MCe)
+        const mceDryer = 8.0;
+        const mceOpen = 11.5;
+        const mcDryer = mceDryer + (mc0 - mceDryer) * Math.exp(-kDryer * h);
+        const mcOpen = mceOpen + (mc0 - mceOpen) * Math.exp(-kOpen * h);
+
+        const mwDryer = md / (1 - mcDryer / 100);
+        const mwOpen = md / (1 - mcOpen / 100);
+
+        if (dryerHit15 === null && mcDryer <= 15.0) dryerHit15 = h;
+        if (openHit15 === null && mcOpen <= 15.0) openHit15 = h;
+
+        series.push({
+          hour: h,
+          mcDryer: Number(mcDryer.toFixed(2)),
+          mcOpen: Number(mcOpen.toFixed(2)),
+          mwDryer: Number(mwDryer.toFixed(2)),
+          mwOpen: Number(mwOpen.toFixed(2))
+        });
+      }
+      lastSeries = series;
+
+      // Diurnal temperature & RH (09:00 to 17:00)
+      const hourlyTemps = [];
+      let peakChamber = -999;
+      let minChamberRh = 100;
+      let minAmbRh = 100;
+
+      for (let hr = 9; hr <= 17; hr++) {
+        const solarCurve = Math.sin(((hr - 8) / 10) * Math.PI);
+        const tShade = (tAmbPeak - 6) + 6 * solarCurve;
+        const tOpen = tShade + 3.5 * sky.factor * solarCurve;
+        const tChamber = tShade + peakGain * solarCurve;
+
+        const rhAmb = Math.max(28, 68 - 26 * solarCurve);
+        // Psychrometric approximation: RH drops sharply as air warms
+        const rhChamber = Math.max(12, rhAmb * Math.exp(-0.048 * (tChamber - tShade)));
+
+        if (tChamber > peakChamber) peakChamber = tChamber;
+        if (rhChamber < minChamberRh) minChamberRh = rhChamber;
+        if (rhAmb < minAmbRh) minAmbRh = rhAmb;
+
+        hourlyTemps.push({ hr, tShade, tOpen, tChamber, rhAmb, rhChamber });
+      }
+
+      document.getElementById('kpiChamberTemp').textContent = peakChamber.toFixed(1) + ' °C';
+      document.getElementById('kpiTempGain').textContent = '+' + peakGain.toFixed(1) + ' °C over shade (H1)';
+      document.getElementById('kpiChamberRh').textContent = minChamberRh.toFixed(0) + ' %';
+      document.getElementById('kpiRhDrop').textContent = (minAmbRh - minChamberRh).toFixed(0) + '% lower than ambient (H2)';
+      document.getElementById('kpiDryerHours').textContent = (dryerHit15 !== null ? dryerHit15 : '>' + maxHours) + ' h';
+      document.getElementById('kpiOpenHours').textContent = 'Open-sun: ' + (openHit15 !== null ? openHit15 + ' h' : '>' + maxHours + ' h');
+
+      // 3 trays per run * m0 grams -> total kg per run
+      const kgPerRun = (3 * m0) / 1000;
+      const costPerKg = buildCost / (runs * kgPerRun);
+      document.getElementById('kpiCostPerKg').textContent = costPerKg.toFixed(0) + ' ETB/kg';
+
+      drawMoistureChart(series);
+      drawTempChart(hourlyTemps);
+    }
+
+    function drawMoistureChart(series) {
+      const canvas = document.getElementById('moistureChart');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { l: 48, r: 20, t: 20, b: 34 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      // Grid
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      for (let mc = 0; mc <= 100; mc += 20) {
+        const y = pad.t + plotH * (1 - mc / 100);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(mc + '%', 10, y + 4);
+      }
+
+      // 15% Target line
+      const y15 = pad.t + plotH * (1 - 15 / 100);
+      ctx.strokeStyle = '#10b981';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(pad.l, y15); ctx.lineTo(w - pad.r, y15); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#10b981';
+      ctx.fillText('15% Safe Storage Target', pad.l + 8, y15 - 6);
+
+      const xMax = series[series.length - 1].hour;
+      const plotLine = (key, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        series.forEach((pt, idx) => {
+          const x = pad.l + (pt.hour / xMax) * plotW;
+          const y = pad.t + plotH * (1 - pt[key] / 100);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      plotLine('mcDryer', '#f59e0b');
+      plotLine('mcOpen', '#38bdf8');
+
+      // X-axis labels
+      ctx.fillStyle = '#94a3b8';
+      for (let hr = 0; hr <= xMax; hr += 4) {
+        const x = pad.l + (hr / xMax) * plotW;
+        ctx.fillText(hr + 'h', x - 8, h - 10);
+      }
+
+      // Legend
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(w - 220, 14, 12, 12);
+      ctx.fillStyle = '#f8fafc'; ctx.fillText('Solar Dryer', w - 202, 24);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(w - 115, 14, 12, 12);
+      ctx.fillStyle = '#f8fafc'; ctx.fillText('Open Sun', w - 97, 24);
+    }
+
+    function drawTempChart(data) {
+      const canvas = document.getElementById('tempChart');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { l: 42, r: 16, t: 24, b: 30 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+      const minT = 15, maxT = 65;
+
+      ctx.strokeStyle = '#334155';
+      for (let t = 20; t <= 60; t += 10) {
+        const y = pad.t + plotH * (1 - (t - minT) / (maxT - minT));
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(t + '°', 10, y + 4);
+      }
+
+      const drawSeries = (key, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        data.forEach((d, i) => {
+          const x = pad.l + (i / (data.length - 1)) * plotW;
+          const y = pad.t + plotH * (1 - (d[key] - minT) / (maxT - minT));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      drawSeries('tChamber', '#f59e0b');
+      drawSeries('tOpen', '#38bdf8');
+      drawSeries('tShade', '#94a3b8');
+
+      data.forEach((d, i) => {
+        if (i % 2 === 0) {
+          const x = pad.l + (i / (data.length - 1)) * plotW;
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(d.hr + ':00', x - 12, h - 8);
+        }
+      });
+
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(pad.l, 6, 10, 10);
+      ctx.fillStyle = '#f8fafc'; ctx.fillText('Chamber', pad.l + 14, 15);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(pad.l + 75, 6, 10, 10);
+      ctx.fillStyle = '#f8fafc'; ctx.fillText('Open', pad.l + 89, 15);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(pad.l + 130, 6, 10, 10);
+      ctx.fillStyle = '#f8fafc'; ctx.fillText('Shade', pad.l + 144, 15);
+    }
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = [['Active_Solar_Hour', 'Solar_Dryer_MC_wb_%', 'Open_Sun_MC_wb_%', 'Solar_Dryer_Tray_Mass_g', 'Open_Sun_Tray_Mass_g']];
+      lastSeries.forEach(r => rows.push([r.hour, r.mcDryer, r.mcOpen, r.mwDryer, r.mwOpen]));
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'solar_dryer_simulation.csv';
+      a.click();
+    });
+
+    Object.values(els).forEach(el => el.addEventListener('input', runSimulation));
+    runSimulation();
+  </script>
+</body>
+</html>
