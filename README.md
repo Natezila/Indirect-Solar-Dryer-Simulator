@@ -24,6 +24,3 @@ An interactive web-based simulator comparing an indirect solar dryer with open-s
 - **Drying Rate:** `Drying Rate (g/h) = (m_start - m_end) / Δt`
 - **Temperature Elevation:** `ΔT (°C) = T_chamber - T_shade`
 
-## License
-
-MIT License
